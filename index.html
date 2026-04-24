@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pharmacy Finder</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+</head>
+<body>
+  <style>
+/**
+ * data.js — MediFind Cebu
+ * Pharmacies, medicines, admin accounts (super admin + per-pharmacy)
+ */
+
+// ─── ADMINS ──────────────────────────────────────────────
+// Roles: "superadmin" can manage all; "pharmacy" can only manage their own store
+const ADMINS = [
+  // Super Admin — full access, no pharmacyId restriction
+  { username:"superadmin",  password:"Super@2024!",  name:"Jenerose Generale",      role:"Super Admin",              initials:"MS", pharmacyId:null },
+
+  // Per-pharmacy admins — restricted to their own pharmacyId
+  { username:"rose_admin",  password:"RosePh@2024",  name:"April Mell codog",  role:"Branch Admin – Rose",      initials:"CV", pharmacyId:"ph1" },
+  { username:"mercury_adm", password:"Mercury@2024", name:"Gift Aljean codog",      role:"Branch Admin – Mercury",   initials:"LM", pharmacyId:"ph2" },
+  { username:"generika_adm",password:"Genrk@2024",   name:"Shiela mae colongan",       role:"Branch Admin – Generika",  initials:"RC", pharmacyId:"ph3" },
+  { username:"watsons_adm", password:"Watsons@2024", name:"Marga Idulsa",   role:"Branch Admin – Watsons",   initials:"PF", pharmacyId:"ph4" },
+  { username:"southstar_adm",password:"SouthSt@2024",name:"Emarie quino",    role:"Branch Admin – Southstar", initials:"GL", pharmacyId:"ph5" },
+  { username:"tgp_adm",     password:"TGPLahug@2024",name:"Nestor Alcantara",  role:"Branch Admin – TGP",       initials:"NA", pharmacyId:"ph6" }
+];
+
+// ─── PHARMACIES ───────────────────────────────────────────
+const PHARMACIES = [
+  {
+    id:"ph1", icon:"fa-prescription-bottle-medical",
+    name:"Rose Pharmacy – Colon St.",  short:"Rose Pharmacy",
+    address:"Colon Street, Parian, Cebu City, 6000",
+    area:"Downtown Cebu", phone:"(032) 254-1234", hours:"Open 24 Hours",
+    lat:10.2956, lng:123.8984,
+    embedUrl:"https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3924.89!2d123.89619!3d10.29561!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x33a99997b66ac4f1%3A0x50e62e65ad8e0d6b!2sColon%20Street%2C%20Cebu%20City%2C%20Cebu!5e0!3m2!1sen!2sph!4v1700000001",
+    directionsUrl:"https://www.google.com/maps/dir/?api=1&destination=10.2956,123.8984&travelmode=driving"
+  },
+  {
+    id:"ph2", icon:"fa-pills",
+    name:"Mercury Drug – SM City Cebu", short:"Mercury Drug",
+    address:"SM City Cebu, North Reclamation Area, Cebu City, 6000",
+    area:"North Reclamation", phone:"(032) 231-5678", hours:"9:00 AM – 10:00 PM",
+    lat:10.3118, lng:123.9177,
+    embedUrl:"https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3924.25!2d123.91554!3d10.31177!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x33a9993b7da57b91%3A0x4e80e8da8c2c2e4c!2sSM%20City%20Cebu%2C%20Cebu%20City!5e0!3m2!1sen!2sph!4v1700000002",
+    directionsUrl:"https://www.google.com/maps/dir/?api=1&destination=10.3118,123.9177&travelmode=driving"
+  },
+  {
+    id:"ph3", icon:"fa-capsules",
+    name:"Generika Drugstore – Banilad", short:"Generika",
+    address:"Banilad Town Centre, Gov. M. Cuenco Ave., Cebu City, 6000",
+    area:"Banilad", phone:"(032) 412-9876", hours:"8:00 AM – 9:00 PM",
+    lat:10.3397, lng:123.9098,
+    embedUrl:"https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3923.72!2d123.90764!3d10.33968!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x33a9982f6a6a6a6b%3A0xaabbccdd11223344!2sBanilad%20Town%20Centre%2C%20Cebu%20City!5e0!3m2!1sen!2sph!4v1700000003",
+    directionsUrl:"https://www.google.com/maps/dir/?api=1&destination=10.3397,123.9098&travelmode=driving"
+  },
+  {
+    id:"ph4", icon:"fa-kit-medical",
+    name:"Watsons – Ayala Center Cebu", short:"Watsons Ayala",
+    address:"Ayala Center Cebu, Cardinal Rosales Ave., Cebu City, 6000",
+    area:"Cebu Business Park", phone:"(032) 318-4455", hours:"10:00 AM – 9:00 PM",
+    lat:10.3178, lng:123.9050,
+    embedUrl:"https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3924.15!2d123.90284!3d10.31782!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x33a99985d7a7a7a8%3A0x1234567890abcdef!2sAyala%20Center%20Cebu!5e0!3m2!1sen!2sph!4v1700000004",
+    directionsUrl:"https://www.google.com/maps/dir/?api=1&destination=10.3178,123.9050&travelmode=driving"
+  },
+  {
+    id:"ph5", icon:"fa-syringe",
+    name:"Southstar Drug – Mango Ave.", short:"Southstar Drug",
+    address:"General Maxilom Ave., Mango Square, Cebu City, 6000",
+    area:"Mango Avenue", phone:"(032) 253-7700", hours:"8:00 AM – 10:00 PM",
+    lat:10.3065, lng:123.8928,
+    embedUrl:"https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3924.45!2d123.89064!3d10.30645!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x33a9995b5c5c5c5d%3A0xfedcba9876543210!2sMango%20Square%2C%20Cebu%20City!5e0!3m2!1sen!2sph!4v1700000005",
+    directionsUrl:"https://www.google.com/maps/dir/?api=1&destination=10.3065,123.8928&travelmode=driving"
+  },
+  {
+    id:"ph6", icon:"fa-mortar-pestle",
+    name:"TGP Pharmacy – Lahug", short:"TGP Lahug",
+    address:"Gorordo Avenue, Lahug, Cebu City, 6000",
+    area:"Lahug", phone:"(032) 232-0088", hours:"7:00 AM – 11:00 PM",
+    lat:10.3235, lng:123.9042,
+    embedUrl:"https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3923.98!2d123.90204!3d10.32345!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x33a9983e4d4d4d4e%3A0x0102030405060708!2sGorordo%20Ave.%2C%20Lahug%2C%20Cebu%20City!5e0!3m2!1sen!2sph!4v1700000006",
+    directionsUrl:"https://www.google.com/maps/dir/?api=1&destination=10.3235,123.9042&travelmode=driving"
+  }
+];
+
+// ─── MEDICINES ────────────────────────────────────────────
+let MEDICINES = [
+  // ph1 – Rose Pharmacy
+  {id:"m01",name:"Biogesic 500mg",           category:"Pain Relief",            pharmacyId:"ph1",price:6.50,  stock:200,desc:"Paracetamol for fever & pain"},
+  {id:"m02",name:"Amoxicillin 500mg",         category:"Antibiotics",            pharmacyId:"ph1",price:12.00, stock:0,  desc:"Broad-spectrum antibiotic"},
+  {id:"m03",name:"Vitamin C 500mg",           category:"Vitamins & Supplements", pharmacyId:"ph1",price:8.00,  stock:350,desc:"Ascorbic acid for immunity"},
+  {id:"m04",name:"Losartan 50mg",             category:"Cardiovascular",         pharmacyId:"ph1",price:18.00, stock:80, desc:"Antihypertensive tablet"},
+  {id:"m05",name:"Cetirizine 10mg",           category:"Antihistamines",         pharmacyId:"ph1",price:7.50,  stock:120,desc:"Non-drowsy allergy relief"},
+  {id:"m06",name:"Diatabs (Loperamide 2mg)",  category:"Other",                  pharmacyId:"ph1",price:5.00,  stock:0,  desc:"Anti-diarrheal medication"},
+
+  // ph2 – Mercury Drug
+  {id:"m07",name:"Mefenamic Acid 500mg",      category:"Pain Relief",            pharmacyId:"ph2",price:9.75,  stock:180,desc:"NSAID for pain & dysmenorrhea"},
+  {id:"m08",name:"Azithromycin 500mg",        category:"Antibiotics",            pharmacyId:"ph2",price:85.00, stock:60, desc:"Macrolide antibiotic"},
+  {id:"m09",name:"Metformin 500mg",           category:"Diabetes",               pharmacyId:"ph2",price:11.00, stock:0,  desc:"Oral antidiabetic"},
+  {id:"m10",name:"Omeprazole 20mg",           category:"Antacids",               pharmacyId:"ph2",price:14.00, stock:95, desc:"PPI for acidity & ulcers"},
+  {id:"m11",name:"Atorvastatin 20mg",         category:"Cardiovascular",         pharmacyId:"ph2",price:22.00, stock:70, desc:"Statin for cholesterol"},
+  {id:"m12",name:"Salbutamol Inhaler",        category:"Respiratory",            pharmacyId:"ph2",price:180.00,stock:25, desc:"Bronchodilator for asthma"},
+
+  // ph3 – Generika
+  {id:"m13",name:"Ibuprofen 400mg",           category:"Pain Relief",            pharmacyId:"ph3",price:8.25,  stock:160,desc:"Anti-inflammatory pain reliever"},
+  {id:"m14",name:"Ciprofloxacin 500mg",       category:"Antibiotics",            pharmacyId:"ph3",price:18.50, stock:0,  desc:"Fluoroquinolone antibiotic"},
+  {id:"m15",name:"Vitamin B-Complex",         category:"Vitamins & Supplements", pharmacyId:"ph3",price:5.00,  stock:400,desc:"B-vitamins for nerve health"},
+  {id:"m16",name:"Amlodipine 5mg",            category:"Cardiovascular",         pharmacyId:"ph3",price:9.00,  stock:110,desc:"Calcium channel blocker"},
+  {id:"m17",name:"Loratadine 10mg",           category:"Antihistamines",         pharmacyId:"ph3",price:6.50,  stock:200,desc:"24-hour non-drowsy antihistamine"},
+  {id:"m18",name:"Kremil-S Antacid",          category:"Antacids",               pharmacyId:"ph3",price:4.00,  stock:300,desc:"Antacid for heartburn"},
+
+  // ph4 – Watsons
+  {id:"m19",name:"Paracetamol 325mg",         category:"Pain Relief",            pharmacyId:"ph4",price:4.50,  stock:300,desc:"Mild pain & fever tablet"},
+  {id:"m20",name:"Doxycycline 100mg",         category:"Antibiotics",            pharmacyId:"ph4",price:16.00, stock:45, desc:"Tetracycline-class antibiotic"},
+  {id:"m21",name:"Ascorbic Acid 1g",          category:"Vitamins & Supplements", pharmacyId:"ph4",price:10.00, stock:0,  desc:"High-dose vitamin C"},
+  {id:"m22",name:"Glimepiride 2mg",           category:"Diabetes",               pharmacyId:"ph4",price:13.00, stock:55, desc:"Sulfonylurea for type 2 diabetes"},
+  {id:"m23",name:"Famotidine 40mg",           category:"Antacids",               pharmacyId:"ph4",price:17.00, stock:88, desc:"H2-blocker for peptic ulcers"},
+  {id:"m24",name:"Montelukast 10mg",          category:"Respiratory",            pharmacyId:"ph4",price:28.00, stock:40, desc:"Leukotriene receptor antagonist"},
+
+  // ph5 – Southstar
+  {id:"m25",name:"Aspirin 80mg",              category:"Cardiovascular",         pharmacyId:"ph5",price:3.50,  stock:220,desc:"Low-dose aspirin for heart health"},
+  {id:"m26",name:"Clarithromycin 500mg",      category:"Antibiotics",            pharmacyId:"ph5",price:42.00, stock:0,  desc:"Macrolide antibiotic for RTI"},
+  {id:"m27",name:"Zinc 50mg",                 category:"Vitamins & Supplements", pharmacyId:"ph5",price:7.00,  stock:180,desc:"Mineral supplement for immunity"},
+  {id:"m28",name:"Fexofenadine 180mg",        category:"Antihistamines",         pharmacyId:"ph5",price:32.00, stock:65, desc:"Long-acting antihistamine"},
+  {id:"m29",name:"Pantoprazole 40mg",         category:"Antacids",               pharmacyId:"ph5",price:20.00, stock:72, desc:"PPI for GERD"},
+  {id:"m30",name:"Budesonide Inhaler",        category:"Respiratory",            pharmacyId:"ph5",price:320.00,stock:0,  desc:"Corticosteroid inhaler for asthma"},
+
+  // ph6 – TGP
+  {id:"m31",name:"Tramadol 50mg",             category:"Pain Relief",            pharmacyId:"ph6",price:21.00, stock:30, desc:"Opioid analgesic (prescription)"},
+  {id:"m32",name:"Amox-Clavulanate 625mg",    category:"Antibiotics",            pharmacyId:"ph6",price:65.00, stock:0,  desc:"Augmented antibiotic"},
+  {id:"m33",name:"Ferrous Sulfate 325mg",     category:"Vitamins & Supplements", pharmacyId:"ph6",price:4.00,  stock:250,desc:"Iron supplement for anemia"},
+  {id:"m34",name:"Metoprolol 50mg",           category:"Cardiovascular",         pharmacyId:"ph6",price:15.00, stock:90, desc:"Beta-blocker for hypertension"},
+  {id:"m35",name:"Insulin Glargine 100u/mL",  category:"Diabetes",               pharmacyId:"ph6",price:980.00,stock:0,  desc:"Long-acting basal insulin"},
+  {id:"m36",name:"Salbutamol Nebule 2.5mg",   category:"Respiratory",            pharmacyId:"ph6",price:45.00, stock:60, desc:"Nebulization for bronchospasm"}
+];
+
+let _mid = 37;
+function genMedId() { return "m" + String(_mid++).padStart(2,"0"); }
+
+const CATEGORIES = [
+  "Pain Relief","Antibiotics","Vitamins & Supplements","Cardiovascular",
+  "Antihistamines","Antacids","Diabetes","Respiratory","Other"
+];
+
+// ─── DISTANCE HELPERS ─────────────────────────────────────
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R  = 6371;
+  const dL = (lat2 - lat1) * Math.PI / 180;
+  const dG = (lng2 - lng1) * Math.PI / 180;
+  const a  = Math.sin(dL/2)**2 +
+             Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dG/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+/**
+ * Build a Google Maps directions URL.
+ * If userLat/userLng are available, the route starts from the user's
+ * exact GPS position. Otherwise falls back to the pharmacy's generic URL.
+ */
+function buildDirectionsUrl(userLat, userLng, destLat, destLng) {
+  return `https://www.google.com/maps/dir/?api=1&origin=${userLat},${userLng}&destination=${destLat},${destLng}&travelmode=driving`;
+}
+  </style>
+</head>
+<body>
+  <head>
+<!-- ══════════════════ NAVBAR ══════════════════ -->
+<nav class="navbar" id="navbar">
+  <div class="nav-logo" onclick="goTo('home')">
+    <div class="nav-logo-icon"><i class="fa-solid fa-kit-medical"></i></div>
+    <div class="nav-logo-text">Medi<span>Find</span><em>Cebu</em></div>
+  </div>
+
+  <ul class="nav-menu" id="navMenu">
+    <li><button class="nav-btn active" data-page="home"     onclick="goTo('home')">    <i class="fa-solid fa-house"></i>     Home</button></li>
+    <li><button class="nav-btn"        data-page="map"      onclick="goTo('map')">     <i class="fa-solid fa-map-location-dot"></i> Map</button></li>
+    <li><button class="nav-btn"        data-page="pharmacy" onclick="goTo('pharmacy')"><i class="fa-solid fa-store"></i>     Pharmacies</button></li>
+    <li><button class="nav-btn admin-nav-btn" id="adminNavBtn" onclick="handleAdminNav()">
+      <i class="fa-solid fa-shield-halved"></i><span id="adminNavLabel">Admin</span>
+    </button></li>
+  </ul>
+
+  <div class="nav-location" id="navLocation">
+    <i class="fa-solid fa-location-crosshairs" id="navLocIcon"></i>
+    <span id="navLocText">Enable location for nearest results</span>
+  </div>
+
+  <button class="hamburger" onclick="toggleNav()"><i class="fa-solid fa-bars"></i></button>
+</nav>
+
+<!-- ══════════════════ PAGES ══════════════════ -->
+<div id="root">
+
+<!-- ▓▓▓▓▓▓▓▓▓▓ HOME ▓▓▓▓▓▓▓▓▓▓ -->
+<section class="page active" id="page-home">
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-content">
+      <div class="hero-badge"><span class="live-dot"></span> 6 Pharmacies · Cebu City</div>
+      <h1 class="hero-title">
+        Search Medicine,<br/>
+        <span class="hero-accent">Find the Nearest Pharmacy</span>
+      </h1>
+      <p class="hero-desc">
+        Type any medicine name or pharmacy name below. We'll show you which nearby pharmacies have it in stock — with Google Maps directions from your exact location.
+      </p>
+      <div class="search-card" id="homeSearchCard">
+        <div class="search-bar-row">
+          <div class="search-input-wrap">
+            <i class="fa-solid fa-magnifying-glass search-bar-icon"></i>
+            <input id="homeSearchInput" type="text"
+              placeholder="Search medicine or pharmacy… e.g. Biogesic, Amoxicillin"
+              autocomplete="off"
+              oninput="onSearchType('homeSearchInput','homeSearchDrop')"
+              onfocus="onSearchType('homeSearchInput','homeSearchDrop')"
+              onkeydown="if(event.key==='Enter')doSearch(this.value)"/>
+            <button class="search-clear-btn" id="homeSearchClear"
+              onclick="clearSearch('homeSearchInput','homeSearchDrop')" style="display:none">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <button class="search-go-btn" onclick="doSearch(document.getElementById('homeSearchInput').value)">
+            <i class="fa-solid fa-magnifying-glass"></i> Search
+          </button>
+        </div>
+        <div class="search-loc-row" id="homeLocRow">
+          <div class="loc-status" id="homeLocStatus">
+            <i class="fa-solid fa-location-crosshairs" id="homeLocIcon"></i>
+            <span id="homeLocMsg">Allow location for nearest pharmacy + exact directions</span>
+          </div>
+          <button class="loc-btn" id="homeLocBtn" onclick="requestLocation()">
+            <i class="fa-solid fa-location-dot"></i> Use My Location
+          </button>
+        </div>
+        <div class="search-dropdown" id="homeSearchDrop"></div>
+      </div>
+      <div class="quick-pills">
+        <span class="quick-label">Quick search:</span>
+        <button class="pill" onclick="doSearch('Antibiotics')">Antibiotics</button>
+        <button class="pill" onclick="doSearch('Pain Relief')">Pain Relief</button>
+        <button class="pill" onclick="doSearch('Vitamins')">Vitamins</button>
+        <button class="pill" onclick="doSearch('Biogesic')">Biogesic</button>
+        <button class="pill" onclick="doSearch('Amoxicillin')">Amoxicillin</button>
+        <button class="pill" onclick="doSearch('Losartan')">Losartan</button>
+      </div>
+    </div>
+    <div class="hero-map-visual" onclick="goTo('map')">
+      <div class="hmv-inner">
+        <div class="hmv-grid"></div>
+        <div class="hmv-road r1"></div>
+        <div class="hmv-road r2"></div>
+        <div class="hmv-road r3"></div>
+        <div class="hmv-pin pin1"><i class="fa-solid fa-location-dot"></i><div class="pin-pulse"></div></div>
+        <div class="hmv-pin pin2"><i class="fa-solid fa-location-dot"></i><div class="pin-pulse"></div></div>
+        <div class="hmv-pin pin3"><i class="fa-solid fa-location-dot"></i><div class="pin-pulse"></div></div>
+        <div class="hmv-pin pin4"><i class="fa-solid fa-location-dot"></i></div>
+        <div class="hmv-pin pin5"><i class="fa-solid fa-location-dot"></i></div>
+        <div class="hmv-pin pin6"><i class="fa-solid fa-location-dot"></i></div>
+        <div class="hmv-user"><i class="fa-solid fa-circle-dot"></i></div>
+        <div class="hmv-label"><i class="fa-solid fa-map-location-dot"></i> Open Interactive Map</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-item"><i class="fa-solid fa-store"></i><strong>6</strong><span>Pharmacies</span></div>
+    <div class="stat-div"></div>
+    <div class="stat-item"><i class="fa-solid fa-pills"></i><strong id="statMeds">36</strong><span>Medicines</span></div>
+    <div class="stat-div"></div>
+    <div class="stat-item"><i class="fa-solid fa-circle-check"></i><strong id="statStock">—</strong><span>In Stock</span></div>
+    <div class="stat-div"></div>
+    <div class="stat-item"><i class="fa-solid fa-location-dot"></i><strong id="statDist">—</strong><span>Nearest (km)</span></div>
+  </div>
+
+  <div class="home-section">
+    <div class="home-section-head">
+      <div>
+        <p class="section-eyebrow">PARTNER LOCATIONS</p>
+        <h2>6 Pharmacies in Cebu City</h2>
+      </div>
+      <button class="link-btn" onclick="goTo('pharmacy')">View All <i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+    <div class="pharm-preview-grid" id="pharmPreviewGrid"></div>
+  </div>
+</section>
+
+<!-- ▓▓▓▓▓▓▓▓▓▓ SEARCH RESULTS ▓▓▓▓▓▓▓▓▓▓ -->
+<section class="page" id="page-results">
+  <div class="results-topbar">
+    <button class="back-btn" onclick="goTo(window._fromPage||'home')">
+      <i class="fa-solid fa-arrow-left"></i> Back
+    </button>
+    <div class="results-topbar-center">
+      <div class="results-search-wrap">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input id="resultsInput" type="text" placeholder="Search medicine or pharmacy…"
+          autocomplete="off"
+          oninput="onSearchType('resultsInput','resultsDrop')"
+          onkeydown="if(event.key==='Enter')doSearch(this.value)"/>
+        <div class="search-dropdown results-drop" id="resultsDrop"></div>
+      </div>
+    </div>
+    <div class="results-loc-badge" id="resultsLocBadge"></div>
+  </div>
+  <div class="results-headline" id="resultsHeadline"></div>
+  <div class="results-tabs">
+    <button class="rtab active" id="rtab-pharm" onclick="switchTab('pharm')">
+      <i class="fa-solid fa-store"></i> Pharmacies with This Medicine
+      <span class="rtab-count" id="rtabCount-pharm">0</span>
+    </button>
+    <button class="rtab" id="rtab-other" onclick="switchTab('other')">
+      <i class="fa-solid fa-pills"></i> All Matching Medicines
+      <span class="rtab-count" id="rtabCount-other">0</span>
+    </button>
+  </div>
+  <div class="results-content">
+    <div class="tab-panel active" id="panel-pharm"></div>
+    <div class="tab-panel"       id="panel-other"></div>
+  </div>
+</section>
+
+<!-- ▓▓▓▓▓▓▓▓▓▓ MAP ▓▓▓▓▓▓▓▓▓▓ -->
+<section class="page" id="page-map">
+  <div class="map-layout">
+    <div class="map-sidebar" id="mapSidebar">
+      <div class="map-sidebar-head">
+        <h2><i class="fa-solid fa-map-location-dot"></i> Find on Map</h2>
+        <p>Select a pharmacy · directions open from your location</p>
+      </div>
+      <div class="map-search-bar">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input id="mapSearchInput" type="text" placeholder="Search pharmacy or medicine…"
+          autocomplete="off"
+          oninput="onSearchType('mapSearchInput','mapSearchDrop')"
+          onkeydown="if(event.key==='Enter')doSearch(this.value)"/>
+        <div class="search-dropdown map-search-dd" id="mapSearchDrop"></div>
+      </div>
+      <div class="map-sidebar-list" id="mapSidebarList"></div>
+    </div>
+    <div class="map-area">
+      <div class="map-frame-wrap" id="mapFrameWrap">
+        <iframe id="mapIframe" class="map-iframe"
+          src="https://www.google.com/maps/@10.30697,123.896932,14z?hl=en&entry=ttu&g_ep=EgoyMDI2MDQyMS4wIKXMDSoASAFQAw%3D%3D"
+          allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade">
+        </iframe>
+      </div>
+      <div class="map-bottom-bar" id="mapBottomBar">
+        <i class="fa-solid fa-circle-info"></i>
+        <span id="mapBottomText">Select a pharmacy from the list to view its location</span>
+        <a id="mapDirLink" href="#" target="_blank" class="map-dir-btn" style="display:none">
+          <i class="fa-solid fa-diamond-turn-right"></i> Get Directions
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ▓▓▓▓▓▓▓▓▓▓ PHARMACIES ▓▓▓▓▓▓▓▓▓▓ -->
+<section class="page" id="page-pharmacy">
+  <div class="inner-hero">
+    <div class="inner-hero-left">
+      <p class="section-eyebrow light">ALL PHARMACIES</p>
+      <h1><i class="fa-solid fa-store"></i> Cebu City Pharmacies</h1>
+      <p>6 partner pharmacies with full medicine listings and Google Maps directions</p>
+    </div>
+    <div class="inner-search-wrap">
+      <div class="inner-search-bar">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input id="pharmSearchInput" type="text" placeholder="Search medicine or pharmacy…"
+          autocomplete="off"
+          oninput="onSearchType('pharmSearchInput','pharmSearchDrop')"
+          onkeydown="if(event.key==='Enter')doSearch(this.value)"/>
+        <div class="search-dropdown" id="pharmSearchDrop"></div>
+      </div>
+    </div>
+  </div>
+  <div class="pharm-full-grid" id="pharmFullGrid"></div>
+</section>
+
+<!-- ▓▓▓▓▓▓▓▓▓▓ ADMIN LOGIN ▓▓▓▓▓▓▓▓▓▓ -->
+<section class="page" id="page-admin-login">
+  <div class="login-bg">
+    <div class="login-card">
+      <div class="login-icon"><i class="fa-solid fa-shield-halved"></i></div>
+      <h2>Admin Portal</h2>
+      <p class="login-sub">MediFind Cebu · Authorized Access Only</p>
+      <div class="field-group">
+        <label><i class="fa-solid fa-user"></i> Username</label>
+        <input type="text" id="lgUser" placeholder="Enter your username"
+          onkeydown="if(event.key==='Enter')document.getElementById('lgPass').focus()"/>
+      </div>
+      <div class="field-group">
+        <label><i class="fa-solid fa-lock"></i> Password</label>
+        <div class="pw-row">
+          <input type="password" id="lgPass" placeholder="Enter your password"
+            onkeydown="if(event.key==='Enter')doLogin()"/>
+          <button type="button" class="pw-eye" onclick="togglePw()">
+            <i id="pwIcon" class="fa-solid fa-eye"></i>
+          </button>
+        </div>
+      </div>
+      <p class="login-err" id="lgErr"></p>
+      <button class="btn-primary w-full" onclick="doLogin()">
+        <i class="fa-solid fa-right-to-bracket"></i> Login
+      </button>
+
+      <!-- ── Account info: roles listed, NO passwords shown ── -->
+      <div class="login-info-box">
+        <p><i class="fa-solid fa-circle-info" style="color:var(--green);margin-right:4px"></i>
+          Contact your system administrator for login credentials.</p>
+        <div class="login-role-list">
+          <div class="login-role-item">
+            <i class="fa-solid fa-crown"></i>
+            <span>Super Admin</span>
+            <em>Full access · all pharmacies</em>
+          </div>
+          <div class="login-role-item">
+            <i class="fa-solid fa-store"></i>
+            <span>Branch Admins</span>
+            <em>1 per pharmacy · own store only</em>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ▓▓▓▓▓▓▓▓▓▓ ADMIN DASHBOARD ▓▓▓▓▓▓▓▓▓▓ -->
+<section class="page" id="page-admin">
+  <div class="admin-wrap">
+    <aside class="admin-sidebar">
+      <div class="admin-profile">
+        <div class="admin-avatar" id="adminAvatar">A</div>
+        <div><strong id="adminName">Admin</strong><span id="adminRole">Role</span></div>
+      </div>
+      <nav>
+        <button class="admin-link active" onclick="switchAdminTab('meds',this)">
+          <i class="fa-solid fa-pills"></i> Medicines
+        </button>
+        <button class="admin-link" id="adminPharmTab" onclick="switchAdminTab('pharms',this)">
+          <i class="fa-solid fa-store"></i> Pharmacies
+        </button>
+        <button class="admin-link" id="adminStatsTab" onclick="switchAdminTab('stats',this)">
+          <i class="fa-solid fa-chart-bar"></i> Statistics
+        </button>
+      </nav>
+      <button class="admin-logout" onclick="doLogout()">
+        <i class="fa-solid fa-right-from-bracket"></i> Logout
+      </button>
+    </aside>
+
+    <main class="admin-main">
+
+      <!-- Medicines Panel -->
+      <div class="admin-panel active" id="apanel-meds">
+        <div class="panel-toolbar">
+          <div>
+            <h3 id="medPanelTitle">Medicine Inventory</h3>
+            <p id="medSummaryLine"></p>
+          </div>
+          <div class="toolbar-right">
+            <input class="filter-input" id="adminMedFilter" placeholder="Filter medicines…"
+              oninput="renderAdminMedTable()"/>
+            <button class="btn-primary" onclick="openModal()">
+              <i class="fa-solid fa-plus"></i> Add Medicine
+            </button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Category</th>
+                <th>Pharmacy</th>
+                <th>Price (₱)</th>
+                <th>Qty</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="medTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pharmacies Panel (super admin only) -->
+      <div class="admin-panel" id="apanel-pharms">
+        <div class="panel-toolbar">
+          <div>
+            <h3>Pharmacy Locations</h3>
+            <p>6 pharmacies in Cebu City — each with a dedicated branch admin</p>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Area</th>
+                <th>Address</th>
+                <th>Hours</th>
+                <th>Phone</th>
+                <th>Stock</th>
+                <th>Branch Admin</th>
+                <th>Directions</th>
+              </tr>
+            </thead>
+            <tbody id="pharmTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Stats Panel (super admin only) -->
+      <div class="admin-panel" id="apanel-stats">
+        <div class="panel-toolbar"><div><h3>Statistics Overview</h3></div></div>
+        <div class="stats-cards-grid" id="statsCardsGrid"></div>
+        <div class="stats-chart-card" id="statsChartCard"></div>
+      </div>
+
+    </main>
+  </div>
+</section>
+
+</div><!-- #root -->
+
+<!-- ══════════════════ MEDICINE MODAL ══════════════════ -->
+<div class="modal-overlay" id="medModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalTitle">Add Medicine</h3>
+      <button class="modal-close-btn" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editingId"/>
+      <div class="form-row">
+        <div class="field-group">
+          <label>Medicine Name <span class="req">*</span></label>
+          <input type="text" id="fName" placeholder="e.g. Biogesic 500mg"/>
+        </div>
+        <div class="field-group">
+          <label>Category <span class="req">*</span></label>
+          <select id="fCat">
+            <option value="">Select…</option>
+            <option>Pain Relief</option>
+            <option>Antibiotics</option>
+            <option>Vitamins &amp; Supplements</option>
+            <option>Cardiovascular</option>
+            <option>Antihistamines</option>
+            <option>Antacids</option>
+            <option>Diabetes</option>
+            <option>Respiratory</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field-group">
+          <label>Pharmacy <span class="req">*</span></label>
+          <select id="fPharm"></select>
+        </div>
+        <div class="field-group">
+          <label>Price (₱) <span class="req">*</span></label>
+          <input type="number" id="fPrice" placeholder="0.00" min="0" step="0.01"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field-group">
+          <label>Stock Quantity <span class="req">*</span></label>
+          <input type="number" id="fQty" placeholder="0" min="0" oninput="checkStockAlert()"/>
+        </div>
+        <div class="field-group">
+          <label>Description</label>
+          <input type="text" id="fDesc" placeholder="Short description (optional)"/>
+        </div>
+      </div>
+      <div class="stock-alert" id="stockAlert" style="display:none">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        Stock is 0 — this medicine will be marked <strong>Out of Stock</strong>.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveMedicine()">
+        <i class="fa-solid fa-floppy-disk"></i> Save
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ TOAST ══════════════════ -->
+<div class="toast-box" id="toastBox"></div>
+
+<!-- ══════════════════ FOOTER ══════════════════ -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="nav-logo-icon sm"><i class="fa-solid fa-kit-medical"></i></div>
+      MediFind <span>Cebu</span>
+    </div>
+    <p>@ 2026 Pharmacy Finder</p>
+  </div>
+</footer>
+
+<script src="data pharmafind.js"></script>
+<script src="app pharmafind.js"></script>
+</body>
+</html>
